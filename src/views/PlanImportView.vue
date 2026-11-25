@@ -2,6 +2,8 @@
 import { computed, nextTick, onMounted, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
+import IconBlob from '../components/IconBlob.vue'
+import { haptic, toast } from '../composables/feedback'
 import { activatePlan, getActivePlan, getProfile } from '../db'
 import { enrichPlan } from '../domain/enrich-plan'
 import { loadExerciseDb, type DbExercise } from '../domain/exercise-db'
@@ -11,6 +13,8 @@ import type { Profile } from '../domain/profile'
 import { addDays, isoDate, parseIsoDate, shortDate } from '../domain/schedule'
 
 const router = useRouter()
+// После мастера профиля возвращаться некуда — кнопку «назад» не показываем.
+const canBack = !!(window.history.state as { back?: string } | null)?.back
 
 const db = shallowRef<DbExercise[]>([])
 const profile = shallowRef<Profile>()
@@ -59,6 +63,8 @@ async function copy(text: string): Promise<boolean> {
 async function copyPrompt() {
   if (await copy(prompt.value)) {
     copied.value = true
+    haptic(12)
+    toast('Запрос скопирован — вставь его в чат с Claude', { icon: 'copy' })
   } else {
     // Нет доступа к буферу — показываем текст, чтобы выделить вручную.
     showPrompt.value = true
@@ -80,6 +86,12 @@ function check() {
     dbIds: new Set(db.value.map((x) => x.id)),
     daysPerWeek: profile.value?.daysPerWeek,
   })
+  if (result.value.ok) {
+    haptic([20, 50, 20])
+    toast('План принят!', { icon: 'party', tone: 'success' })
+  } else {
+    haptic([40, 60, 40])
+  }
   nextTick(() => document.getElementById('check-result')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
 }
 
@@ -95,6 +107,7 @@ const fixMessage = computed(() => {
 
 async function copyFix() {
   fixCopied.value = await copy(fixMessage.value)
+  if (fixCopied.value) toast('Скопировано — отправь Claude', { icon: 'copy' })
 }
 
 const summary = computed(() => {
@@ -116,6 +129,7 @@ async function start() {
   saving.value = true
   const { plan, images } = enrichPlan(r.plan, db.value)
   await activatePlan(plan, images, startDate.value)
+  toast('Поехали! План активен', { icon: 'rocket', tone: 'success' })
   router.replace({ name: 'today' })
 }
 
@@ -124,27 +138,32 @@ const kb = computed(() => Math.round(new Blob([prompt.value]).size / 1024))
 
 <template>
   <main class="screen">
-    <header class="stack">
-      <h1>Новый план</h1>
+    <header class="page-head rise">
+      <button v-if="canBack" type="button" class="icon-btn back" aria-label="Назад" @click="router.back()"><Icon name="back" /></button>
+      <p class="eyebrow">Новый план</p>
+      <h1>План от Claude <Icon name="sparkle" :size="30" class="h-ico" /></h1>
       <p class="muted">Claude составит план на 4 недели по твоему профилю. Приложение проверит ответ, прежде чем его принять.</p>
-      <p v-if="hasPlan" class="notice warn small">Текущий план останется в истории, а новый станет активным.</p>
     </header>
 
-    <p v-if="loadError" class="notice error" role="alert">{{ loadError }}. Проверь интернет и обнови страницу.</p>
+    <p v-if="hasPlan" class="notice warn small rise"><Icon name="map" :size="20" class="rest-ico" /><span>Текущий план останется в истории, а новый станет активным.</span></p>
+    <p v-if="loadError" class="notice error rise" role="alert">{{ loadError }}. Проверь интернет и обнови страницу.</p>
 
     <ol class="flow">
-      <li class="stack">
-        <h2>Скопируй запрос</h2>
+      <li class="card step rise" :class="{ done: copied }">
+        <div class="step-head">
+          <span class="badge num"><Icon v-if="copied" name="check" :size="18" :stroke="3" /><template v-else>1</template></span>
+          <h2>Скопируй запрос</h2>
+        </div>
         <p class="small muted">
-          В нём твой профиль, правила составления плана и список упражнений, для которых в приложении есть фото
+          В нём твой профиль, правила составления плана и список упражнений с фото
           <template v-if="prompt">(≈ {{ kb }} КБ текста)</template>.
         </p>
         <div class="grid-2">
-          <button type="button" class="btn primary" :disabled="!prompt" @click="copyPrompt">
+          <button type="button" class="btn" :class="copied ? 'soft' : 'primary'" :disabled="!prompt" @click="copyPrompt">
             <Icon :name="copied ? 'check' : 'copy'" :size="20" />
             {{ copied ? 'Скопировано' : 'Скопировать' }}
           </button>
-          <a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Открыть чат</a>
+          <a class="btn" :class="copied ? 'primary' : ''" href="https://claude.ai/new" target="_blank" rel="noopener"><Icon name="chat" :size="20" /> Открыть чат</a>
         </div>
         <button type="button" class="btn ghost self-start" @click="showPrompt = !showPrompt">
           {{ showPrompt ? 'Скрыть текст запроса' : 'Показать текст запроса' }}
@@ -152,10 +171,13 @@ const kb = computed(() => Math.round(new Blob([prompt.value]).size / 1024))
         <textarea v-if="showPrompt" class="input prompt" readonly :value="prompt" @focus="($event.target as HTMLTextAreaElement).select()" />
       </li>
 
-      <li class="stack">
-        <h2>Вставь ответ</h2>
+      <li class="card step rise" :class="{ done: result?.ok }">
+        <div class="step-head">
+          <span class="badge num"><Icon v-if="result?.ok" name="check" :size="18" :stroke="3" /><template v-else>2</template></span>
+          <h2>Вставь ответ</h2>
+        </div>
         <p class="small muted">Скопируй ответ Claude целиком — можно вместе с текстом вокруг, приложение найдёт план само.</p>
-        <button type="button" class="btn" @click="pasteAnswer"><Icon name="paste" :size="20" /> Вставить из буфера</button>
+        <button type="button" class="btn soft" @click="pasteAnswer"><Icon name="paste" :size="20" /> Вставить из буфера</button>
         <textarea id="answer" v-model="answer" class="input answer" placeholder="…или вставь сюда вручную" @blur="check" />
         <button type="button" class="btn primary" :disabled="!answer.trim()" @click="check">Проверить</button>
 
@@ -169,7 +191,7 @@ const kb = computed(() => Math.round(new Blob([prompt.value]).size / 1024))
             </ul>
             <p v-if="result.errors.length > 8">…и ещё {{ result.errors.length - 8 }}.</p>
           </div>
-          <p class="small muted">Отправь Claude сообщение с ошибками — он исправит план.</p>
+          <p class="small muted">Ничего страшного — отправь Claude сообщение с ошибками, он исправит план.</p>
           <button type="button" class="btn" @click="copyFix">
             <Icon :name="fixCopied ? 'check' : 'copy'" :size="20" />
             {{ fixCopied ? 'Скопировано' : 'Скопировать сообщение для Claude' }}
@@ -177,17 +199,23 @@ const kb = computed(() => Math.round(new Blob([prompt.value]).size / 1024))
         </template>
       </li>
 
-      <li v-if="summary && result?.ok" id="check-result" class="stack">
-        <h2>Выбери день старта</h2>
-        <div class="panel stack">
-          <h3>{{ summary.title }}</h3>
-          <p class="small muted">
-            {{ summary.weeks }} нед., {{ summary.workouts }} тренировок, {{ summary.exercises }} упражнений
-          </p>
-          <ul v-if="result.warnings.length" class="issues small">
-            <li v-for="(w, i) in result.warnings" :key="i">{{ w.message }}</li>
-          </ul>
+      <li v-if="summary && result?.ok" id="check-result" class="card step final rise">
+        <div class="ready">
+          <IconBlob icon="party" tone="gold" :size="72" sparkles />
+          <div>
+            <p class="eyebrow">План готов</p>
+            <h2>{{ summary.title }}</h2>
+          </div>
         </div>
+        <div class="facts">
+          <div><span class="num">{{ summary.weeks }}</span><span class="tiny muted">недели</span></div>
+          <div><span class="num">{{ summary.workouts }}</span><span class="tiny muted">тренировок</span></div>
+          <div><span class="num">{{ summary.exercises }}</span><span class="tiny muted">упражнений</span></div>
+        </div>
+        <ul v-if="result.warnings.length" class="issues small muted">
+          <li v-for="(w, i) in result.warnings" :key="i">{{ w.message }}</li>
+        </ul>
+        <h3>Когда начинаем?</h3>
         <div class="chips">
           <button type="button" class="chip" :aria-pressed="startChoice === 'today'" @click="startChoice = 'today'">Сегодня</button>
           <button v-if="nextMonday !== today" type="button" class="chip" :aria-pressed="startChoice === 'monday'" @click="startChoice = 'monday'">
@@ -197,36 +225,89 @@ const kb = computed(() => Math.round(new Blob([prompt.value]).size / 1024))
         </div>
         <input v-if="startChoice === 'custom'" v-model="customDate" type="date" class="input" :min="today" />
         <p class="small muted">День 1 плана — {{ shortDate(startDate) }}.</p>
-        <button type="button" class="btn primary big block" :disabled="saving" @click="start">Начать план</button>
+        <button type="button" class="btn primary big block" :disabled="saving" @click="start"><Icon name="play" /> Начать план</button>
       </li>
     </ol>
   </main>
 </template>
 
 <style scoped>
+.h-ico {
+  color: var(--accent);
+  vertical-align: -3px;
+}
+.rest-ico {
+  color: var(--rest);
+}
+.back {
+  margin-bottom: 8px;
+}
 .flow {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 32px;
-  counter-reset: f;
+  gap: 14px;
 }
-.flow > li {
-  counter-increment: f;
-  position: relative;
-  padding-left: 40px;
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: box-shadow 0.3s;
 }
-.flow > li::before {
-  content: counter(f);
-  position: absolute;
-  left: 0;
-  top: -4px;
-  font-family: var(--font-num);
+.step-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.badge {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 19px;
   font-weight: 700;
-  font-size: 30px;
-  color: var(--accent);
+  transition:
+    background-color 0.3s,
+    color 0.3s;
+}
+.step.done .badge {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: var(--on-accent);
+  animation: pop 0.45s var(--ease-spring);
+}
+.final {
+  background:
+    radial-gradient(120% 100% at 100% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%),
+    var(--surface);
+  box-shadow: var(--shadow);
+}
+.ready {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.facts div {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+  border-radius: var(--r);
+  background: var(--surface-2);
+}
+.facts .num {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
 }
 .self-start {
   align-self: flex-start;

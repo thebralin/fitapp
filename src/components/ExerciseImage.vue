@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { imageUrl } from '../domain/exercise-db'
 import type { ExerciseView } from '../composables/usePlan'
+import Icon from './Icon.vue'
 
 const props = defineProps<{ ex: ExerciseView; animate?: boolean }>()
 
@@ -17,12 +18,15 @@ onMounted(() => {
 onBeforeUnmount(() => clearInterval(timer))
 
 // SVG из плана уже проверен при импорте; через <img> он не может выполнить код.
+// Фото не загрузилось (офлайн и ещё не в кэше, или база не скачана) — показываем заглушку вместо битой картинки.
+const broken = ref(false)
+
 const svgUrl = computed(() => (props.ex.def.svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(props.ex.def.svg)}` : ''))
 </script>
 
 <template>
-  <div class="ex-img" :class="{ svg: !!svgUrl && !ex.images.length }">
-    <template v-if="ex.images.length">
+  <div class="ex-img" :class="{ svg: !!svgUrl && (!ex.images.length || broken) }">
+    <template v-if="ex.images.length && !broken">
       <img
         v-for="(src, i) in ex.images"
         :key="src"
@@ -31,10 +35,11 @@ const svgUrl = computed(() => (props.ex.def.svg ? `data:image/svg+xml;charset=ut
         :class="{ on: i === frame }"
         loading="lazy"
         decoding="async"
+        @error="broken = true"
       />
     </template>
     <img v-else-if="svgUrl" :src="svgUrl" :alt="ex.def.nameRu" class="on" />
-    <span v-else class="placeholder num" aria-hidden="true">{{ ex.def.nameRu.slice(0, 1) }}</span>
+    <span v-else class="placeholder" aria-hidden="true"><Icon name="dumbbell" class="ph-icon" /></span>
   </div>
 </template>
 
@@ -44,7 +49,10 @@ const svgUrl = computed(() => (props.ex.def.svg ? `data:image/svg+xml;charset=ut
   aspect-ratio: 4 / 3;
   border-radius: var(--r);
   overflow: hidden;
+  /* Фото из базы на белом фоне — в тёмной теме чуть приглушаем, чтобы не слепило. */
   background: #fff;
+  isolation: isolate;
+  container-type: inline-size;
 }
 .ex-img img {
   position: absolute;
@@ -58,23 +66,31 @@ const svgUrl = computed(() => (props.ex.def.svg ? `data:image/svg+xml;charset=ut
 .ex-img img.on {
   opacity: 1;
 }
+:root[data-theme='dark'] .ex-img:not(.svg) img {
+  filter: brightness(0.92);
+}
 /* Схемы рисуются currentColor: на тёмной теме инвертируем фон и линии. */
 .ex-img.svg {
   background: var(--surface-2);
 }
-@media (prefers-color-scheme: dark) {
-  .ex-img.svg img {
-    filter: invert(1);
-  }
+:root[data-theme='dark'] .ex-img.svg img {
+  filter: invert(1);
 }
 .placeholder {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  font-size: 48px;
+  align-content: center;
+  gap: 2px;
   font-weight: 700;
   color: var(--muted);
-  background: var(--surface-2);
+  background: linear-gradient(135deg, var(--accent-soft), var(--surface-2));
+}
+.ph-icon {
+  width: clamp(20px, 30cqi, 64px);
+  height: auto;
+  color: var(--accent);
+  opacity: 0.7;
 }
 </style>
