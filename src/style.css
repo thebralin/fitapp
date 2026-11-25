@@ -1,0 +1,335 @@
+@import '@fontsource/golos-text/400.css';
+@import '@fontsource/golos-text/500.css';
+@import '@fontsource/golos-text/600.css';
+@import '@fontsource/fira-sans-extra-condensed/600.css';
+@import '@fontsource/fira-sans-extra-condensed/700.css';
+
+/*
+  Палитра: «бетон и разметка зала».
+  accent — работа (бирюза), rest — отдых (янтарь), danger — боль/ошибки.
+*/
+:root {
+  --bg: #e9edf1;
+  --surface: #f7f9fb;
+  --surface-2: #dfe5eb;
+  --ink: #172230;
+  --muted: #5a6677;
+  --line: #cdd5de;
+  --accent: #0b7a6b;
+  --accent-soft: #d3ebe6;
+  --on-accent: #ffffff;
+  --rest: #a86a12;
+  --rest-soft: #f4e5c8;
+  --danger: #c2412d;
+  --danger-soft: #f6dcd6;
+
+  --font: 'Golos Text', system-ui, -apple-system, sans-serif;
+  --font-num: 'Fira Sans Extra Condensed', 'Golos Text', system-ui, sans-serif;
+
+  --r-sm: 8px;
+  --r: 12px;
+  --r-lg: 20px;
+  --gutter: 16px;
+  --tabbar-h: 58px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1620;
+    --surface: #18222f;
+    --surface-2: #212d3c;
+    --ink: #e6ecf2;
+    --muted: #93a0b0;
+    --line: #2a3747;
+    --accent: #34c3a8;
+    --accent-soft: #163a36;
+    --on-accent: #06221d;
+    --rest: #f0b44c;
+    --rest-soft: #3a2c12;
+    --danger: #f07260;
+    --danger-soft: #3d1c17;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.45;
+  overscroll-behavior-y: none;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+h1 {
+  font-family: var(--font-num);
+  font-weight: 700;
+  font-size: 34px;
+  letter-spacing: 0.005em;
+}
+h2 {
+  font-size: 20px;
+  font-weight: 600;
+}
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+p {
+  margin: 0;
+}
+
+.num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 14px;
+}
+
+/* ---------- Экран ---------- */
+
+.screen {
+  padding: calc(var(--safe-top) + 20px) var(--gutter) calc(var(--tabbar-h) + var(--safe-bottom) + 28px);
+  max-width: 560px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.screen.no-tabbar {
+  padding-bottom: calc(var(--safe-bottom) + 24px);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.spread {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.panel {
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  padding: 16px;
+}
+
+/* Список с разделителями вместо стопки карточек */
+.list {
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+.list > * + * {
+  border-top: 1px solid var(--line);
+}
+.list-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  min-height: 56px;
+  color: inherit;
+  text-decoration: none;
+  width: 100%;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
+}
+button.list-item,
+a.list-item {
+  cursor: pointer;
+}
+button.list-item:active,
+a.list-item:active {
+  background: var(--surface-2);
+}
+
+/* ---------- Кнопки ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  white-space: nowrap;
+  border-radius: var(--r);
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--surface-2);
+  color: var(--ink);
+  text-decoration: none;
+  touch-action: manipulation;
+  user-select: none;
+}
+.btn:active {
+  transform: scale(0.98);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.btn.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.btn.danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.btn.ghost {
+  background: transparent;
+  color: var(--accent);
+  padding: 0 8px;
+}
+.btn.block {
+  width: 100%;
+}
+.btn.big {
+  min-height: 60px;
+  font-size: 18px;
+  border-radius: var(--r-lg);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Формы ---------- */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.field > label,
+.field > .label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.field .hint {
+  font-size: 13px;
+  color: var(--muted);
+}
+.field .error {
+  font-size: 13px;
+  color: var(--danger);
+}
+.input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: var(--r);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  /* 16px — иначе iOS зумит страницу при фокусе */
+  font: inherit;
+  font-size: 16px;
+}
+textarea.input {
+  min-height: 96px;
+  resize: vertical;
+  line-height: 1.4;
+}
+.input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.input.invalid {
+  border-color: var(--danger);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.chip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.notice {
+  border-radius: var(--r);
+  padding: 12px 14px;
+  font-size: 14px;
+  background: var(--surface-2);
+}
+.notice.error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.notice.warn {
+  background: var(--rest-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
