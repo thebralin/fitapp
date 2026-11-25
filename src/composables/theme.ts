@@ -1,3 +1,5 @@
+import { isTauri } from '@tauri-apps/api/core'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { ref, watch } from 'vue'
 
 /**
@@ -51,12 +53,12 @@ function apply() {
   const root = document.documentElement
   root.dataset.theme = resolvedTheme.value
   root.dataset.accent = accent.value
-  // Цвет строки состояния / панели браузера — под фон приложения.
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove())
-  const meta = document.createElement('meta')
-  meta.name = 'theme-color'
-  meta.content = BG[resolvedTheme.value]
-  document.head.appendChild(meta)
+  // Заголовок окна Windows и фон окна (виден при растягивании) — под тему приложения.
+  if (isTauri()) {
+    const win = getCurrentWindow()
+    win.setTheme(themeMode.value === 'system' ? null : resolvedTheme.value).catch(() => {})
+    win.setBackgroundColor(BG[resolvedTheme.value]).catch(() => {})
+  }
 }
 
 export function initTheme() {

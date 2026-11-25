@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { invoke, isTauri } from '@tauri-apps/api/core'
 import { ref } from 'vue'
 import { confirmDialog, toast } from '../composables/feedback'
 import { exportBackup, importBackup } from '../db'
@@ -12,18 +13,19 @@ async function doExport() {
   error.value = ''
   const data = await exportBackup()
   const name = `fitapp-backup-${isoDate()}.json`
-  const file = new File([JSON.stringify(data)], name, { type: 'application/json' })
-  // На iPhone удобнее отдать файл в меню «Поделиться» (Файлы, Telegram, почта).
-  if (navigator.canShare?.({ files: [file] })) {
+  const contents = JSON.stringify(data)
+  // В приложении — системный диалог «Сохранить как» (src-tauri/src/lib.rs).
+  if (isTauri()) {
     try {
-      await navigator.share({ files: [file], title: name })
-      toast('Бэкап сохранён', { icon: 'save', tone: 'success' })
-      return
+      const saved = await invoke<boolean>('save_text_file', { name, contents })
+      if (saved) toast('Бэкап сохранён', { icon: 'save', tone: 'success' })
     } catch (e) {
-      if ((e as Error).name === 'AbortError') return
+      error.value = String(e)
     }
+    return
   }
-  const url = URL.createObjectURL(file)
+  // В браузере (npm run dev) — обычное скачивание.
+  const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }))
   const a = document.createElement('a')
   a.href = url
   a.download = name
@@ -41,7 +43,7 @@ async function onFile(e: Event) {
     const ok = await confirmDialog({
       icon: 'refresh',
       title: 'Восстановить из бэкапа?',
-      text: 'Текущие данные на этом телефоне будут заменены данными из файла.',
+      text: 'Текущие данные на этом компьютере будут заменены данными из файла.',
       ok: 'Восстановить',
       danger: true,
     })
@@ -58,7 +60,7 @@ async function onFile(e: Event) {
 
 <template>
   <div class="stack">
-    <p class="small muted">Всё хранится только в этом браузере. Делай бэкап раз в неделю — если почистить данные Safari, история пропадёт.</p>
+    <p class="small muted">Всё хранится только на этом компьютере. Делай бэкап раз в неделю — им же можно перенести данные на другой компьютер.</p>
     <div class="grid-2">
       <button type="button" class="btn" @click="doExport"><Icon name="download" :size="20" /> Бэкап</button>
       <button type="button" class="btn" @click="fileInput?.click()"><Icon name="upload" :size="20" /> Восстановить</button>

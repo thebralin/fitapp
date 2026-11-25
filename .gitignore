@@ -24,5 +24,6 @@ dist-ssr
 *.sw?
 public/exercise-db/img/
 
-# Заметки о сервере (общие для всех проектов)
-vds.md
+# Tauri
+src-tauri/target
+src-tauri/gen
